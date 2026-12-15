@@ -19,16 +19,22 @@ RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o gogoat .
 # Start a new stage from scratch for the runtime
 FROM alpine:latest  
 
-# Set the working directory
-WORKDIR /root/
+# Add ca-certificates in case your application makes external HTTPS requests
+# and create an unprivileged user to run the application
+RUN apk --no-cache add ca-certificates \
+    && addgroup -S appgroup \
+    && adduser -S -G appgroup -h /home/appuser appuser
+
+# Set the working directory (not /root: the runtime user is non-root)
+WORKDIR /app
 
 # Copy the Pre-built binary file from the previous stage
-COPY --from=builder /app/gogoat .
+COPY --from=builder --chown=appuser:appgroup /app/gogoat .
 
-# Add ca-certificates in case your application makes external HTTPS requests
-RUN apk --no-cache add ca-certificates
+# Run as a non-root user
+USER appuser
 
-# Expose HTTP port
+# Expose HTTP port (unprivileged port, no root required to bind)
 EXPOSE 8080
 
 # Command to run the executable

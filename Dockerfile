@@ -20,15 +20,21 @@ RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o gogoat .
 FROM alpine:latest  
 
 # Set the working directory
-WORKDIR /root/
+WORKDIR /app/
+
+# Add ca-certificates in case your application makes external HTTPS requests
+# and create an unprivileged user to run the application
+RUN apk --no-cache add ca-certificates \
+    && addgroup -S gogoat \
+    && adduser -S -G gogoat gogoat
 
 # Copy the Pre-built binary file from the previous stage
 COPY --from=builder /app/gogoat .
 
-# Add ca-certificates in case your application makes external HTTPS requests
-RUN apk --no-cache add ca-certificates
+# Run as non-root user
+USER gogoat
 
-# Expose HTTP port
+# Expose HTTP port (unprivileged, no root needed)
 EXPOSE 8080
 
 # Command to run the executable
